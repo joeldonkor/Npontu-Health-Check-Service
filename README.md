@@ -79,7 +79,7 @@ with nothing listening and it will be reported `DOWN` within one interval.
 ### Tests
 
 ```bash
-pytest              # 52 tests, no network access
+pytest              # 53 tests, no network access
 ```
 
 ## Configuration

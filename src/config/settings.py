@@ -52,5 +52,13 @@ LOGGING = {
     "handlers": {
         "console": {"class": "logging.StreamHandler", "formatter": "json"},
     },
+    "loggers": {
+        # httpx logs one INFO line per request, which at one line per healthy
+        # service per cycle is exactly the noise the scheduler avoids emitting
+        # itself. Failures are reported by the scheduler with structured
+        # fields; the transport's own chatter adds nothing.
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+    },
     "root": {"handlers": ["console"], "level": LOG_LEVEL},
 }
