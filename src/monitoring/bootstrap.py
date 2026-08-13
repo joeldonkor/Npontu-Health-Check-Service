@@ -5,7 +5,9 @@ Everything else depends on constructor arguments or protocols, which is what
 makes the pieces independently testable.
 """
 
+import atexit
 import logging
+import os
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 
@@ -87,5 +89,22 @@ async def http_probe(settings: MonitorSettings) -> AsyncIterator[HealthChecker]:
         yield HealthChecker(client, settings.timeout_seconds)
 
 
-#: Process-wide runtime, started from the monitoring AppConfig.
+#: Process-wide runtime, started from the WSGI/ASGI entry points.
 runtime = MonitoringRuntime()
+
+AUTOSTART_KEY = "MONITOR_AUTOSTART"
+
+
+def start_monitoring(env: Mapping[str, str] | None = None) -> None:
+    """Start the process-wide monitor and arrange for it to be stopped.
+
+    Called from the WSGI/ASGI entry points, so only processes that actually
+    serve requests probe the monitored services.
+    """
+    env = os.environ if env is None else env
+    if env.get(AUTOSTART_KEY, "true").strip().lower() != "true":
+        logger.info("monitoring autostart disabled", extra={"event": "autostart_off"})
+        return
+
+    runtime.start(env)
+    atexit.register(runtime.stop)
