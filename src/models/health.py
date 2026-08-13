@@ -6,12 +6,25 @@ from enum import StrEnum
 
 
 class HealthStatus(StrEnum):
-    """Status of a single service, or of the system as a whole."""
+    """Status of a single monitored service."""
 
     UP = "UP"
     DOWN = "DOWN"
     #: Set before the first check cycle completes, so the API can distinguish
     #: "we have not looked yet" from "we looked and it failed".
+    UNKNOWN = "UNKNOWN"
+
+
+class SystemStatus(StrEnum):
+    """Status of the monitored system as a whole.
+
+    A separate vocabulary from `HealthStatus`: an individual service is never
+    "degraded", but a system with one failing dependency is.
+    """
+
+    UP = "UP"
+    DEGRADED = "DEGRADED"
+    DOWN = "DOWN"
     UNKNOWN = "UNKNOWN"
 
 
@@ -34,3 +47,11 @@ class ServiceHealth:
     def unknown(cls, name: str) -> "ServiceHealth":
         """Placeholder used between process start and the first check cycle."""
         return cls(name=name, status=HealthStatus.UNKNOWN)
+
+
+@dataclass(frozen=True, slots=True)
+class SystemHealth:
+    """The aggregate view returned by the API."""
+
+    status: SystemStatus
+    services: tuple[ServiceHealth, ...]
