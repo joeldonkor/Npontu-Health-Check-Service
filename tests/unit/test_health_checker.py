@@ -82,6 +82,30 @@ async def test_reports_the_underlying_cause_of_a_connection_failure(
     assert result.error == "connection failed: [Errno 111] Connection refused"
 
 
+async def test_looks_inside_exception_groups_for_the_cause(client_factory, endpoint):
+    """A host resolving to both IPv6 and IPv4 fails once per address.
+
+    httpx reports that as a group whose own message ("2 sub-exceptions") is
+    useless; the per-address error is what an operator needs.
+    """
+
+    def refuse_both_addresses(request: httpx.Request) -> httpx.Response:
+        group = BaseExceptionGroup(
+            "multiple connection attempts failed",
+            [
+                ConnectionRefusedError("[Errno 111] Connection refused"),
+                ConnectionRefusedError("[Errno 111] Connection refused"),
+            ],
+        )
+        raise httpx.ConnectError(
+            "All connection attempts failed", request=request
+        ) from group
+
+    result = await check_against(client_factory, endpoint, refuse_both_addresses)
+
+    assert result.error == "connection failed: [Errno 111] Connection refused"
+
+
 async def test_survives_an_unexpected_exception(client_factory, endpoint):
     """The checker's contract is to report failures, never to raise them."""
 

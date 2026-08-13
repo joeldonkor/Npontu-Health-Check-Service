@@ -92,16 +92,28 @@ def _utc_now() -> datetime:
 
 
 def _root_cause(exc: BaseException) -> BaseException:
-    """Return the innermost exception in a cause/context chain.
+    """Return the innermost exception behind a wrapped failure.
 
-    Guards against self-referencing chains so a malformed exception cannot
-    spin the monitoring loop.
+    Follows the cause/context chain and descends into exception groups: a host
+    resolving to both IPv6 and IPv4 produces one failure per address, and the
+    group's own message ("2 sub-exceptions") says nothing useful. The first
+    member is representative -- every address failed, or there would be no
+    error at all.
+
+    Guards against self-referencing chains so a malformed exception cannot spin
+    the monitoring loop.
     """
     seen: set[int] = {id(exc)}
     current = exc
-    while (nested := current.__cause__ or current.__context__) is not None:
+    while (nested := _next_cause(current)) is not None:
         if id(nested) in seen:
             break
         seen.add(id(nested))
         current = nested
     return current
+
+
+def _next_cause(exc: BaseException) -> BaseException | None:
+    if isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        return exc.exceptions[0]
+    return exc.__cause__ or exc.__context__
