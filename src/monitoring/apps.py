@@ -17,6 +17,7 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 RUNSERVER_COMMAND = "runserver"
+NO_RELOAD_FLAG = "--noreload"
 
 
 class MonitoringConfig(AppConfig):
@@ -51,6 +52,10 @@ def _should_autostart(argv: list[str]) -> bool:
 
     if argv[1:2] != [RUNSERVER_COMMAND]:
         return False
+
+    if NO_RELOAD_FLAG in argv:
+        # No reloader, so this single process is the server.
+        return True
 
     # runserver forks a reloader; only the child process has RUN_MAIN set.
     return os.environ.get("RUN_MAIN") == "true"

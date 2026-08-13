@@ -1,5 +1,11 @@
 """Public HTTP routes."""
 
+from django.urls import path
+
+from src.api import views
+
 app_name = "api"
 
-urlpatterns: list = []
+urlpatterns = [
+    path("health", views.health, name="health"),
+]
