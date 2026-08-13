@@ -8,10 +8,12 @@ refreshes in the background.
 import asyncio
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
+from time import perf_counter
 
 from src.config.monitoring import MonitorSettings
+from src.models.health import HealthStatus, ServiceHealth
 from src.monitoring.store import HealthSnapshotStore
 from src.services.protocols import EndpointProbe
 
@@ -100,13 +102,58 @@ class HealthMonitor:
         A cycle takes about as long as the slowest service, not the sum of all
         of them, and a failure inside the cycle never stops the monitor.
         """
+        started = perf_counter()
         try:
+            previous = self._store.snapshot()
             results = await asyncio.gather(
                 *(probe.check(endpoint) for endpoint in self._settings.services)
             )
             self._store.replace(results)
         except Exception:  # noqa: BLE001 - the loop must outlive any single cycle
             logger.exception("health check cycle failed")
+            return
+
+        self._report_cycle(previous, results, round((perf_counter() - started) * 1000))
+
+    @staticmethod
+    def _report_cycle(
+        previous: Sequence[ServiceHealth],
+        results: Sequence[ServiceHealth],
+        duration_ms: float,
+    ) -> None:
+        """Log what changed, not what happened.
+
+        Failures are logged every cycle because a service that is still down is
+        still news to whoever is paged. Successful checks are not: at one line
+        per healthy service per cycle they would drown everything else.
+        """
+        previous_status = {result.name: result.status for result in previous}
+
+        for result in results:
+            if not result.is_up:
+                logger.warning(
+                    "health check failed",
+                    extra={
+                        "event": "check_failed",
+                        "service": result.name,
+                        "reason": result.error,
+                    },
+                )
+            elif previous_status.get(result.name) is HealthStatus.DOWN:
+                logger.info(
+                    "service recovered",
+                    extra={"event": "service_recovered", "service": result.name},
+                )
+
+        logger.debug(
+            "check cycle complete",
+            extra={
+                "event": "cycle_complete",
+                "services_up": sum(result.is_up for result in results),
+                "services_total": len(results),
+                "duration_ms": duration_ms,
+            },
+        )
 
     async def _sleep_until_next_cycle(self) -> bool:
         """Wait for the interval. Returns True if a stop was requested instead.

@@ -48,10 +48,13 @@ class MonitoringRuntime:
 
         settings = load_monitor_settings(env)
         logger.info(
-            "monitor configuration loaded: %d service(s), interval=%gs, timeout=%gs",
-            len(settings.services),
-            settings.interval_seconds,
-            settings.timeout_seconds,
+            "monitor configuration loaded",
+            extra={
+                "event": "config_loaded",
+                "services": [service.name for service in settings.services],
+                "interval_seconds": settings.interval_seconds,
+                "timeout_seconds": settings.timeout_seconds,
+            },
         )
 
         self._store = HealthSnapshotStore(settings.services)
@@ -61,6 +64,7 @@ class MonitoringRuntime:
             probe_factory=lambda: http_probe(settings),
         )
         self._monitor.start()
+        logger.info("health monitoring started", extra={"event": "startup"})
 
     def stop(self) -> None:
         """Stop the monitor if it is running. Safe to call more than once."""
@@ -68,6 +72,7 @@ class MonitoringRuntime:
             return
         self._monitor.stop()
         self._monitor = None
+        logger.info("health monitoring stopped", extra={"event": "shutdown"})
 
 
 @asynccontextmanager
