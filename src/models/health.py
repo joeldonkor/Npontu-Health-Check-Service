@@ -21,10 +21,16 @@ class ServiceHealth:
 
     name: str
     status: HealthStatus
-    last_checked: datetime
+    #: None until the first cycle has probed this service.
+    last_checked: datetime | None = None
     response_time_ms: float | None = None
     error: str | None = None
 
     @property
     def is_up(self) -> bool:
         return self.status is HealthStatus.UP
+
+    @classmethod
+    def unknown(cls, name: str) -> "ServiceHealth":
+        """Placeholder used between process start and the first check cycle."""
+        return cls(name=name, status=HealthStatus.UNKNOWN)

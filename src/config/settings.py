@@ -26,6 +26,10 @@ INSTALLED_APPS = [
     "src.monitoring",
 ]
 
+# Lets tests and one-off commands load Django without spawning a monitor
+# thread that would emit real network traffic.
+MONITOR_AUTOSTART = os.getenv("MONITOR_AUTOSTART", "true").strip().lower() == "true"
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
